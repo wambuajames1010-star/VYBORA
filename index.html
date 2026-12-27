@@ -144,6 +144,13 @@ button{cursor:pointer;border:0;color:white;font-weight:bold}
  .bottom-nav span{font-size:21px}
 }
 </style>
+<meta name="theme-color" content="#090910">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="VYBORA">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon.svg">
 </head>
 
 <body>
@@ -153,7 +160,7 @@ button{cursor:pointer;border:0;color:white;font-weight:bold}
     <div class="logo">VYBORA</div>
     <div class="tagline">SHARE YOUR VIBE</div>
   </div>
-  <div class="header-actions"><button class="icon-btn" id="refreshButton" type="button" onclick="refreshVybora()" title="Refresh VYBORA" aria-label="Refresh VYBORA">↻</button><button class="auth-trigger" id="accountButton" onclick="openAuth(&quot;register&quot;)"><span id="accountLabel">Log in</span></button>
+  <div class="header-actions"><button class="icon-btn" id="refreshButton" type="button" onclick="refreshVybora()" title="Refresh VYBORA" aria-label="Refresh VYBORA">↻</button><button class="auth-trigger" id="installButton" type="button" style="display:none" onclick="installVybora()" aria-label="Install VYBORA">⬇ Install</button><button id="accountButton" onclick="openAuth(&quot;register&quot;)"><span id="accountLabel">Log in</span></button>
     <button class="icon-btn" onclick="showDiscover()" title="Discover">⌕</button>
     <button class="icon-btn" onclick="document.getElementById('upload').click()" title="Upload">＋</button>
   </div>
@@ -464,5 +471,25 @@ onAuthStateChanged(auth,user=>{
  else{label.textContent="Log in";btn.title="Create account or log in";btn.onclick=()=>window.openAuth("register");}
 });
 </script>
-</body>
+<script>
+let vyboraInstallPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{
+ e.preventDefault();vyboraInstallPrompt=e;
+ const b=document.getElementById('installButton');if(b)b.style.display='inline-flex';
+});
+window.addEventListener('appinstalled',()=>{
+ const b=document.getElementById('installButton');if(b){b.textContent='Installed ✓';b.disabled=true;}
+ vyboraInstallPrompt=null;
+});
+window.installVybora=async()=>{
+ if(vyboraInstallPrompt){
+  vyboraInstallPrompt.prompt();
+  await vyboraInstallPrompt.userChoice;
+  vyboraInstallPrompt=null;return;
+ }
+ const apple=/iphone|ipad|ipod/i.test(navigator.userAgent);
+ alert(apple?'To install VYBORA, open this page in Safari, tap Share, then Add to Home Screen.':'Open your browser menu (⋮) and choose Install app or Add to Home screen.');
+};
+if('serviceWorker' in navigator) addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(console.error));
+</script></body>
 </html>
