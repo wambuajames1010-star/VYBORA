@@ -153,7 +153,7 @@ button{cursor:pointer;border:0;color:white;font-weight:bold}
     <div class="logo">VYBORA</div>
     <div class="tagline">SHARE YOUR VIBE</div>
   </div>
-  <div class="header-actions">
+  <div class="header-actions"><button class="auth-trigger" id="accountButton" onclick="openAuth(&quot;register&quot;)"><span id="accountLabel">Log in</span></button>
     <button class="icon-btn" onclick="showDiscover()" title="Discover">⌕</button>
     <button class="icon-btn" onclick="document.getElementById('upload').click()" title="Upload">＋</button>
   </div>
@@ -340,6 +340,79 @@ const observer=new IntersectionObserver(entries=>{
  });
 },{threshold:.6});
 videos.forEach(video=>observer.observe(video));
+</script>
+<style>
+.auth-trigger{background:linear-gradient(100deg,#a855f7,#ec4899);padding:10px 15px;border-radius:20px}
+.auth-modal{display:none;position:fixed;inset:0;background:#000c;z-index:50;align-items:center;justify-content:center;padding:18px}
+.auth-modal.open{display:flex}.auth-card{width:min(100%,410px);background:#171725;border:1px solid #40344b;border-radius:18px;padding:24px}
+.auth-card h2{margin:0 0 8px}.auth-card p{color:#aaa;font-size:13px;line-height:1.5;margin-bottom:16px}
+.auth-card input{display:block;width:100%;padding:13px;margin:10px 0;background:#29283a;color:white;border:1px solid #48445b;border-radius:9px}
+.auth-card .primary{width:100%;padding:13px;border-radius:9px;background:linear-gradient(90deg,#a855f7,#ec4899);margin-top:8px}
+.auth-card .secondary{background:none;color:#d7a8ff;margin-top:14px;width:100%;padding:8px}
+.auth-card .close{float:right;color:white}#authMessage{min-height:20px;margin-top:10px;color:#e9b5ff;font-size:13px}
+</style>
+<div class="auth-modal" id="authModal" role="dialog" aria-modal="true">
+ <div class="auth-card">
+  <button class="close" type="button" onclick="closeAuth()">×</button>
+  <h2 id="authTitle">Join VYBORA</h2>
+  <p id="authDescription">Create an account to start your VYBORA journey.</p>
+  <form id="authForm">
+   <input id="authEmail" type="email" autocomplete="email" placeholder="Email address" required>
+   <input id="authPassword" type="password" autocomplete="new-password" placeholder="Password (at least 6 characters)" minlength="6" required>
+   <button class="primary" id="authSubmit" type="submit">Create account</button>
+  </form>
+  <button class="secondary" id="authSwitch" type="button">Already have an account? Log in</button>
+  <div id="authMessage" role="status"></div>
+ </div>
+</div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+const firebaseConfig = {
+ apiKey:"AIzaSyDUUSq-48kqrNF2t1_jx-fTo4k3YWYVB7s",
+ authDomain:"vybora-1b827.firebaseapp.com",
+ projectId:"vybora-1b827",
+ storageBucket:"vybora-1b827.firebasestorage.app",
+ messagingSenderId:"459914268418",
+ appId:"1:459914268418:web:fc59417fe172b6911d7c1b"
+};
+const auth = getAuth(initializeApp(firebaseConfig));
+let registerMode = true;
+const modal=document.getElementById("authModal"), form=document.getElementById("authForm");
+const message=document.getElementById("authMessage"), submit=document.getElementById("authSubmit");
+function setMode(register){
+ registerMode=register;
+ document.getElementById("authTitle").textContent=register?"Join VYBORA":"Welcome back";
+ document.getElementById("authDescription").textContent=register?"Create an account to start your VYBORA journey.":"Log in to continue to VYBORA.";
+ submit.textContent=register?"Create account":"Log in";
+ document.getElementById("authSwitch").textContent=register?"Already have an account? Log in":"New to VYBORA? Create an account";
+ document.getElementById("authPassword").autocomplete=register?"new-password":"current-password";
+ message.textContent="";
+}
+window.openAuth=(mode="register")=>{setMode(mode==="register");modal.classList.add("open")};
+window.closeAuth=()=>modal.classList.remove("open");
+document.getElementById("authSwitch").addEventListener("click",()=>setMode(!registerMode));
+modal.addEventListener("click",e=>{if(e.target===modal)window.closeAuth()});
+form.addEventListener("submit",async e=>{
+ e.preventDefault();
+ const email=document.getElementById("authEmail").value.trim();
+ const password=document.getElementById("authPassword").value;
+ submit.disabled=true;submit.textContent="Please wait...";message.textContent="";
+ try{
+  if(registerMode){await createUserWithEmailAndPassword(auth,email,password);message.textContent="Your VYBORA account has been created!";}
+  else{await signInWithEmailAndPassword(auth,email,password);message.textContent="You are now logged in!";}
+  form.reset();setTimeout(window.closeAuth,900);
+ }catch(error){
+  const map={"auth/email-already-in-use":"That email already has an account. Please log in.","auth/invalid-email":"Please enter a valid email address.","auth/weak-password":"Choose a password with at least 6 characters.","auth/invalid-credential":"Email or password is incorrect.","auth/too-many-requests":"Too many attempts. Please wait and try again.","auth/network-request-failed":"Network error. Check your internet connection."};
+  message.textContent=map[error.code]||"Unable to sign in. Please try again.";
+ }finally{submit.disabled=false;submit.textContent=registerMode?"Create account":"Log in";}
+});
+onAuthStateChanged(auth,user=>{
+ const btn=document.getElementById("accountButton"),label=document.getElementById("accountLabel");
+ if(!btn||!label)return;
+ if(user){label.textContent=user.email;btn.title="Log out";btn.onclick=async()=>{if(confirm("Log out of VYBORA?"))await signOut(auth)};}
+ else{label.textContent="Log in";btn.title="Create account or log in";btn.onclick=()=>window.openAuth("register");}
+});
 </script>
 </body>
 </html>
