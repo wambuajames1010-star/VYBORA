@@ -242,7 +242,8 @@ button{cursor:pointer;border:0;color:white;font-weight:bold}
 </nav>
 </div>
 
-<input type="file" id="upload" accept="video/*">
+<input type="file" id="upload" accept="video/mp4,video/webm,video/quicktime,video/*">
+<div id="uploadStatus" style="position:fixed;left:50%;bottom:78px;transform:translateX(-50%);z-index:60;background:#25213a;border:1px solid #a855f7;border-radius:12px;padding:12px 18px;display:none;max-width:90%;font-size:13px"></div>
 
 <div class="modal" id="commentModal">
  <div class="modal-box">
@@ -299,34 +300,72 @@ function showProfile(){
  alert('User profiles are coming soon to VYBORA!');
 }
 
-document.getElementById('upload').addEventListener('change',function(e){
- const file=e.target.files[0];
- if(!file)return;
- if(!file.type.startsWith('video/')){
-  alert('Please choose a video file.');
-  return;
- }
- const url=URL.createObjectURL(file);
+const uploadInput=document.getElementById('upload');
+const uploadStatus=document.getElementById('uploadStatus');
+function uploadNotice(message){
+ uploadStatus.textContent=message;
+ uploadStatus.style.display='block';
+}
+function makeVideoCard(video){
  const card=document.createElement('section');
  card.className='video-card';
- card.innerHTML=`
- <video controls autoplay loop playsinline></video>
- <div class="video-overlay"></div>
- <div class="video-info">
-  <div class="creator">@you <button class="follow">Your video</button></div>
-  <p class="caption">My first VYBORA video! 🎬</p>
- </div>
- <div class="actions">
-  <button class="action" onclick="like(this)"><span class="symbol">♥</span><span>0</span></button>
-  <button class="action" onclick="comment()"><span class="symbol">●</span><span>Comment</span></button>
-  <button class="action" onclick="share()"><span class="symbol">➦</span><span>Share</span></button>
- </div>`;
- card.querySelector('video').src=url;
- feed.prepend(card);
- feed.scrollTo({top:0,behavior:'smooth'});
- alert('Your video has been added to this browser preview. It is not published online yet.');
+ const player=document.createElement('video');
+ player.src=video.videoUrl; player.controls=true; player.loop=true; player.playsInline=true;
+ const shade=document.createElement('div'); shade.className='video-overlay';
+ const info=document.createElement('div'); info.className='video-info';
+ const creator=document.createElement('div'); creator.className='creator';
+ creator.textContent='@'+(video.email?video.email.split('@')[0]:'vybora_user');
+ const caption=document.createElement('p'); caption.className='caption'; caption.textContent=video.caption||'My VYBORA video 🎬';
+ info.append(creator,caption);
+ const actions=document.createElement('div'); actions.className='actions';
+ actions.innerHTML='<button class="action" onclick="like(this)"><span class="symbol">♥</span><span>0</span></button><button class="action" onclick="comment()"><span class="symbol">●</span><span>Comment</span></button><button class="action" onclick="share()"><span class="symbol">➦</span><span>Share</span></button>';
+ card.append(player,shade,info,actions);
+ return card;
+}
+async function loadCommunityVideos(){
+ try{
+  const q=query(collection(db,'videos'),orderBy('createdAt','desc'),limit(30));
+  const result=await getDocs(q);
+  result.forEach(doc=>{
+   const video=doc.data();
+   if(video.videoUrl && !document.querySelector('[data-video-id="'+doc.id+'"]')){
+    const card=makeVideoCard(video); card.dataset.videoId=doc.id; feed.append(card);
+   }
+  });
+ }catch(error){console.warn('Could not load public videos:',error.code||error.message);}
+}
+uploadInput.addEventListener('change',async e=>{
+ const file=e.target.files[0];
+ if(!file)return;
+ if(!auth.currentUser){uploadNotice('Please log in before uploading a video.');window.openAuth('login');e.target.value='';return;}
+ if(!file.type.startsWith('video/')){uploadNotice('Please select a video file.');e.target.value='';return;}
+ const maxBytes=100*1024*1024;
+ if(file.size>maxBytes){uploadNotice('This first version supports videos up to 100 MB.');e.target.value='';return;}
+ const caption=prompt('Add a caption for your VYBORA video:','My VYBORA video 🎬');
+ if(caption===null){e.target.value='';return;}
+ const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+ const path='videos/'+auth.currentUser.uid+'/'+Date.now()+'_'+safeName;
+ uploadNotice('Uploading video: 0%');
+ const task=uploadBytesResumable(storageRef(storage,path),file,{contentType:file.type});
+ task.on('state_changed',snapshot=>{
+  const percent=Math.round(snapshot.bytesTransferred/snapshot.totalBytes*100);
+  uploadNotice('Uploading your video: '+percent+'%');
+ },error=>{
+  console.error(error);uploadNotice('Upload failed: '+(error.code||'check Firebase Storage setup and rules'));
+ },async()=>{
+  try{
+   const videoUrl=await getDownloadURL(task.snapshot.ref);
+   const record={uid:auth.currentUser.uid,email:auth.currentUser.email||'',caption:caption.trim(),videoUrl,storagePath:path,fileName:file.name,fileSize:file.size,contentType:file.type,createdAt:serverTimestamp()};
+   const saved=await addDoc(collection(db,'videos'),record);
+   const card=makeVideoCard({...record,createdAt:new Date()});card.dataset.videoId=saved.id;
+   feed.prepend(card);feed.scrollTo({top:0,behavior:'smooth'});
+   uploadNotice('Your video is now published on VYBORA! 🎉');
+   setTimeout(()=>uploadStatus.style.display='none',5000);
+  }catch(error){console.error(error);uploadNotice('Video uploaded but publishing failed. Check Firestore rules.');}
+ });
  e.target.value='';
 });
+loadCommunityVideos();
 
 const videos=document.querySelectorAll('.video-card video');
 const observer=new IntersectionObserver(entries=>{
@@ -368,6 +407,8 @@ videos.forEach(video=>observer.observe(video));
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import { getStorage, ref as storageRef, uploadBytesResumable, getDownloadURL } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js";
+import { getFirestore, collection, addDoc, serverTimestamp, query, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 const firebaseConfig = {
  apiKey:"AIzaSyDUUSq-48kqrNF2t1_jx-fTo4k3YWYVB7s",
  authDomain:"vybora-1b827.firebaseapp.com",
@@ -376,7 +417,10 @@ const firebaseConfig = {
  messagingSenderId:"459914268418",
  appId:"1:459914268418:web:fc59417fe172b6911d7c1b"
 };
-const auth = getAuth(initializeApp(firebaseConfig));
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const storage = getStorage(app);
+const db = getFirestore(app);
 let registerMode = true;
 const modal=document.getElementById("authModal"), form=document.getElementById("authForm");
 const message=document.getElementById("authMessage"), submit=document.getElementById("authSubmit");
