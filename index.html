@@ -1,0 +1,345 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VYBORA - Share Your Vibe</title>
+<meta name="description" content="Watch, create and share short videos on VYBORA.">
+<meta name="theme-color" content="#090910">
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:#090910;color:white;
+  font-family:Arial,Helvetica,sans-serif;
+  overflow:hidden
+}
+:root{--purple:#a855f7;--pink:#ec4899}
+.app{height:100dvh;display:flex;flex-direction:column}
+header{
+ height:62px;display:flex;align-items:center;
+ justify-content:space-between;padding:0 20px;
+ border-bottom:1px solid #262433;background:#10101a;
+ z-index:5
+}
+.logo{
+ font-size:27px;font-weight:900;letter-spacing:2px;
+ background:linear-gradient(90deg,#a855f7,#ec4899);
+ -webkit-background-clip:text;color:transparent
+}
+.tagline{font-size:10px;color:#aaa}
+.header-actions{display:flex;gap:12px;align-items:center}
+button{cursor:pointer;border:0;color:white;font-weight:bold}
+.icon-btn{background:#252435;padding:10px;border-radius:50%;font-size:17px}
+.main{display:flex;flex:1;min-height:0}
+.sidebar{
+ width:205px;padding:22px 14px;background:#10101a;
+ border-right:1px solid #262433
+}
+.nav{
+ display:flex;align-items:center;gap:13px;
+ padding:15px 12px;border-radius:10px;
+ color:#bbb;background:none;width:100%;
+ text-align:left;font-size:15px;margin-bottom:7px
+}
+.nav.active,.nav:hover{background:#29213c;color:#d9a4ff}
+.nav span{font-size:20px}
+.feed-area{flex:1;min-width:0;display:flex;justify-content:center;position:relative}
+.feed{
+ width:min(100%,480px);height:100%;overflow-y:auto;
+ scroll-snap-type:y mandatory;scrollbar-width:none;
+ background:#08080d
+}
+.feed::-webkit-scrollbar{display:none}
+.video-card{
+ height:100%;min-height:450px;position:relative;
+ scroll-snap-align:start;background:#171722;overflow:hidden
+}
+.video-card video{
+ width:100%;height:100%;object-fit:cover;
+ background:#171722
+}
+.video-overlay{
+ position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(transparent 48%,rgba(0,0,0,.8))
+}
+.video-top{
+ position:absolute;top:15px;left:15px;right:15px;
+ display:flex;justify-content:center;gap:25px;
+ font-weight:bold;text-shadow:0 2px 5px #000
+}
+.video-top span:last-child{color:#ddd}
+.video-info{
+ position:absolute;left:17px;right:80px;bottom:24px;
+ text-shadow:0 1px 4px #000
+}
+.creator{font-weight:bold;font-size:15px;margin-bottom:10px}
+.follow{
+ margin-left:9px;padding:7px 12px;border-radius:6px;
+ background:var(--pink);font-size:11px
+}
+.caption{font-size:14px;line-height:1.5;margin-bottom:12px}
+.sound{font-size:12px;color:#ddd}
+.actions{
+ position:absolute;right:12px;bottom:28px;
+ display:flex;flex-direction:column;align-items:center;gap:17px
+}
+.action{
+ background:transparent;display:flex;flex-direction:column;
+ align-items:center;gap:5px;font-size:12px;
+ text-shadow:0 1px 4px #000
+}
+.action .symbol{font-size:29px}
+.action.liked .symbol{color:#ff3d78}
+.right-panel{
+ width:245px;padding:25px 17px;background:#10101a;
+ border-left:1px solid #262433;overflow:auto
+}
+.panel-title{font-size:17px;margin-bottom:15px}
+.panel-text{color:#999;font-size:13px;line-height:1.6}
+.trend{padding:13px 0;border-bottom:1px solid #292735}
+.trend strong{display:block;margin-bottom:5px}
+.trend small{color:#999}
+.bottom-nav{display:none}
+.modal{
+ display:none;position:fixed;inset:0;background:#000b;
+ z-index:20;align-items:center;justify-content:center;padding:20px
+}
+.modal.open{display:flex}
+.modal-box{
+ background:#171725;border:1px solid #39334b;
+ padding:24px;border-radius:18px;width:min(100%,420px)
+}
+.modal-box h2{margin-bottom:15px}
+.modal-box textarea{
+ width:100%;height:100px;background:#29283a;color:white;
+ padding:12px;border:1px solid #444;border-radius:9px
+}
+.modal-box button.primary{
+ background:linear-gradient(90deg,var(--purple),var(--pink));
+ padding:12px 18px;border-radius:9px;margin-top:12px
+}
+.close{float:right;background:none;font-size:22px}
+#upload{display:none}
+@media(max-width:850px){
+ .right-panel{display:none}
+}
+@media(max-width:600px){
+ header{height:55px;padding:0 14px}
+ .logo{font-size:23px}
+ .tagline{display:none}
+ .sidebar{display:none}
+ .feed{width:100%}
+ .video-card{min-height:300px}
+ .bottom-nav{
+  height:59px;background:#10101a;
+  display:flex;justify-content:space-around;align-items:center;
+  border-top:1px solid #292735
+ }
+ .bottom-nav button{
+  background:none;color:#bbb;font-size:11px;
+  display:flex;flex-direction:column;gap:3px;align-items:center
+ }
+ .bottom-nav span{font-size:21px}
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+<header>
+  <div>
+    <div class="logo">VYBORA</div>
+    <div class="tagline">SHARE YOUR VIBE</div>
+  </div>
+  <div class="header-actions">
+    <button class="icon-btn" onclick="showDiscover()" title="Discover">⌕</button>
+    <button class="icon-btn" onclick="document.getElementById('upload').click()" title="Upload">＋</button>
+  </div>
+</header>
+
+<div class="main">
+<aside class="sidebar">
+  <button class="nav active" onclick="showHome()"><span>⌂</span> Home</button>
+  <button class="nav" onclick="showDiscover()"><span>⌕</span> Discover</button>
+  <button class="nav" onclick="document.getElementById('upload').click()"><span>＋</span> Upload video</button>
+  <button class="nav" onclick="showProfile()"><span>♙</span> My profile</button>
+  <hr style="border-color:#292735;margin:20px 0">
+  <p class="panel-text">Your world. Your videos. Your VYBORA.</p>
+</aside>
+
+<main class="feed-area">
+<div class="feed" id="feed">
+
+<section class="video-card">
+<video src="https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4" loop muted autoplay playsinline></video>
+<div class="video-overlay"></div>
+<div class="video-top"><span>Following</span><span>For You</span></div>
+<div class="video-info">
+ <div class="creator">@vybora_world <button class="follow" onclick="follow(this)">+ Follow</button></div>
+ <p class="caption">Welcome to VYBORA! 🌍 Your new home for amazing videos. #VYBORA #ForYou</p>
+ <p class="sound">♫ Original sound - VYBORA</p>
+</div>
+<div class="actions">
+ <button class="action" onclick="like(this)"><span class="symbol">♥</span><span>0</span></button>
+ <button class="action" onclick="comment()"><span class="symbol">●</span><span>Comment</span></button>
+ <button class="action" onclick="share()"><span class="symbol">➦</span><span>Share</span></button>
+</div>
+</section>
+
+<section class="video-card">
+<video src="https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4" loop muted autoplay playsinline></video>
+<div class="video-overlay"></div>
+<div class="video-top"><span>Following</span><span>For You</span></div>
+<div class="video-info">
+ <div class="creator">@fun_zone <button class="follow" onclick="follow(this)">+ Follow</button></div>
+ <p class="caption">Discover something exciting today! 🔥 #Fun #VYBORA</p>
+ <p class="sound">♫ Original sound - Fun Zone</p>
+</div>
+<div class="actions">
+ <button class="action" onclick="like(this)"><span class="symbol">♥</span><span>0</span></button>
+ <button class="action" onclick="comment()"><span class="symbol">●</span><span>Comment</span></button>
+ <button class="action" onclick="share()"><span class="symbol">➦</span><span>Share</span></button>
+</div>
+</section>
+
+<section class="video-card">
+<video src="https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4" loop muted autoplay playsinline></video>
+<div class="video-overlay"></div>
+<div class="video-top"><span>Following</span><span>For You</span></div>
+<div class="video-info">
+ <div class="creator">@explore_world <button class="follow" onclick="follow(this)">+ Follow</button></div>
+ <p class="caption">Life is an adventure. Share your best moments! ✨ #Explore</p>
+ <p class="sound">♫ Original sound - Explore</p>
+</div>
+<div class="actions">
+ <button class="action" onclick="like(this)"><span class="symbol">♥</span><span>0</span></button>
+ <button class="action" onclick="comment()"><span class="symbol">●</span><span>Comment</span></button>
+ <button class="action" onclick="share()"><span class="symbol">➦</span><span>Share</span></button>
+</div>
+</section>
+
+</div>
+</main>
+
+<aside class="right-panel">
+ <h3 class="panel-title">🔥 Trending</h3>
+ <div class="trend"><strong>#VYBORA</strong><small>Welcome to our community</small></div>
+ <div class="trend"><strong>#FunnyVideos</strong><small>Laugh and share</small></div>
+ <div class="trend"><strong>#DanceChallenge</strong><small>Show your moves</small></div>
+ <div class="trend"><strong>#Music</strong><small>Discover new sounds</small></div>
+ <div class="trend"><strong>#Africa</strong><small>Celebrate creativity</small></div>
+ <p class="panel-text" style="margin-top:25px">VYBORA © 2026<br>Share Your Vibe.</p>
+</aside>
+</div>
+
+<nav class="bottom-nav">
+ <button onclick="showHome()"><span>⌂</span>Home</button>
+ <button onclick="showDiscover()"><span>⌕</span>Discover</button>
+ <button onclick="document.getElementById('upload').click()"><span>＋</span>Create</button>
+ <button onclick="showProfile()"><span>♙</span>Profile</button>
+</nav>
+</div>
+
+<input type="file" id="upload" accept="video/*">
+
+<div class="modal" id="commentModal">
+ <div class="modal-box">
+  <button class="close" onclick="closeModal()">×</button>
+  <h2>Comments 💬</h2>
+  <p style="color:#aaa;font-size:13px">Comments will be connected to user accounts in a future version.</p>
+  <textarea id="commentText" placeholder="Write a comment..."></textarea>
+  <br>
+  <button class="primary" onclick="postComment()">Post comment</button>
+  <p id="commentMessage" style="margin-top:12px;font-size:13px;color:#c4a4ff"></p>
+ </div>
+</div>
+
+<script>
+const feed=document.getElementById('feed');
+
+function like(button){
+ const liked=button.classList.toggle('liked');
+ const count=button.querySelector('span:last-child');
+ count.textContent=liked?'1':'0';
+}
+function follow(button){
+ button.textContent=button.textContent.includes('Follow')&&!button.textContent.includes('Following')?'Following':' + Follow';
+}
+function comment(){
+ document.getElementById('commentModal').classList.add('open');
+}
+function closeModal(){
+ document.getElementById('commentModal').classList.remove('open');
+}
+function postComment(){
+ const text=document.getElementById('commentText').value.trim();
+ if(!text)return;
+ document.getElementById('commentMessage').textContent='Comment preview: '+text;
+ document.getElementById('commentText').value='';
+}
+async function share(){
+ try{
+  if(navigator.share){
+   await navigator.share({title:'VYBORA',text:'Watch videos on VYBORA!'});
+  }else{
+   await navigator.clipboard.writeText(location.href);
+   alert('Website link copied!');
+  }
+ }catch(e){}
+}
+function showHome(){
+ feed.scrollTo({top:0,behavior:'smooth'});
+}
+function showDiscover(){
+ alert('Discover is coming soon to VYBORA!');
+}
+function showProfile(){
+ alert('User profiles are coming soon to VYBORA!');
+}
+
+document.getElementById('upload').addEventListener('change',function(e){
+ const file=e.target.files[0];
+ if(!file)return;
+ if(!file.type.startsWith('video/')){
+  alert('Please choose a video file.');
+  return;
+ }
+ const url=URL.createObjectURL(file);
+ const card=document.createElement('section');
+ card.className='video-card';
+ card.innerHTML=`
+ <video controls autoplay loop playsinline></video>
+ <div class="video-overlay"></div>
+ <div class="video-info">
+  <div class="creator">@you <button class="follow">Your video</button></div>
+  <p class="caption">My first VYBORA video! 🎬</p>
+ </div>
+ <div class="actions">
+  <button class="action" onclick="like(this)"><span class="symbol">♥</span><span>0</span></button>
+  <button class="action" onclick="comment()"><span class="symbol">●</span><span>Comment</span></button>
+  <button class="action" onclick="share()"><span class="symbol">➦</span><span>Share</span></button>
+ </div>`;
+ card.querySelector('video').src=url;
+ feed.prepend(card);
+ feed.scrollTo({top:0,behavior:'smooth'});
+ alert('Your video has been added to this browser preview. It is not published online yet.');
+ e.target.value='';
+});
+
+const videos=document.querySelectorAll('.video-card video');
+const observer=new IntersectionObserver(entries=>{
+ entries.forEach(entry=>{
+  const video=entry.target;
+  if(entry.isIntersecting){
+   video.play().catch(()=>{});
+  }else{
+   video.pause();
+  }
+ });
+},{threshold:.6});
+videos.forEach(video=>observer.observe(video));
+</script>
+</body>
+</html>
